@@ -1,0 +1,6 @@
+method,found,csv,n,mean_reward,std_reward,min_reward,max_reward
+oc_base,True,ckpts/ippo/overcooked/oc_base/cramped_room_9/ikFalse/reset_all/graphFalse/eval_on_ikFalse_ckpt0_improved.csv,2,20.0,0.0,20.0,20.0
+oc_macro,False,,0,,,,
+oc_micro,True,ckpts/ippo/overcooked/oc_micro/cramped_room_9/ikFalse/reset_all/graphFalse/eval_on_ikFalse_ckpt0_improved.csv,2,30.0,42.42640687119285,0.0,60.0
+oc_stations,True,ckpts/ippo/overcooked/oc_stations/cramped_room_9/ikFalse/reset_all/graphFalse/eval_on_ikFalse_ckpt0_improved.csv,2,0.0,0.0,0.0,0.0
+oc_starts,True,ckpts/ippo/overcooked/oc_starts/cramped_room_9/ikFalse/reset_all/graphFalse/eval_on_ikFalse_ckpt0_improved.csv,2,20.0,0.0,20.0,20.0

@@ -60,10 +60,10 @@ def initialize_environment(config):
             cramped_room_reset, key = reset_sub_dict(key, make_cramped_room_9x9)
             layout_resets = [asymm_reset, coord_ring_reset, counter_circuit_reset, forced_coord_reset, cramped_room_reset]
             # stack all layouts
-            stacked_layout_reset = jax.tree_map(lambda *x: jnp.stack(x), *layout_resets)
+            stacked_layout_reset = jax.tree_util.tree_map(lambda *x: jnp.stack(x), *layout_resets)
             # sample an index from 0 to 4
             index = jax.random.randint(key, (), minval=0, maxval=5)
-            sampled_reset = jax.tree_map(lambda x: x[index], stacked_layout_reset)
+            sampled_reset = jax.tree_util.tree_map(lambda x: x[index], stacked_layout_reset)
             return sampled_reset
         @scan_tqdm(100)
         def gen_held_out(runner_state, unused):
@@ -126,7 +126,7 @@ class ScannedRNN(nn.Module):
         ins, resets = x
         
         # Reset LSTM state on episode boundaries
-        lstm_state = jax.tree_map(
+        lstm_state = jax.tree_util.tree_map(
             lambda x: jnp.where(resets[:, np.newaxis], jnp.zeros_like(x), x),
             lstm_state
         )
@@ -331,6 +331,8 @@ def main(config):
     config["ENV_KWARGS"]["shuffle_inv_and_pot"] = False
     config["ENV_KWARGS"]["check_held_out"] = False
     filepath = f"ckpts/ippo/{config['ENV_NAME']}"
+    if "EXP_NAME" in config and config["EXP_NAME"] is not None:
+        filepath += f"/{config['EXP_NAME']}"
     if config["ENV_NAME"] == "overcooked":
         filepath += f"/{config['ENV_KWARGS']['layout']}"
         filepath = f'{filepath}/ik{config["TEST_KWARGS"]["ik"]}/{config["ENV_KWARGS"]["random_reset_fn"]}/graph{config["GRAPH_NET"]}'
@@ -372,7 +374,7 @@ def main(config):
         exit(0)
     seed_list = jnp.array(seed_list)
 
-    param_stack = jax.tree_map(lambda *x: jnp.stack(x), *param_list)      # stack params
+    param_stack = jax.tree_util.tree_map(lambda *x: jnp.stack(x), *param_list)      # stack params
 
     # i want to get all pairs of seeds as a single array of (# pairs, 2)
     seed_pairs = jnp.array(jnp.meshgrid(jnp.arange(len(seed_list)), jnp.arange(len(seed_list))))
@@ -392,8 +394,8 @@ def main(config):
     @jax.jit
     def eval_pair(seed_pair, seed_list, param_stack, config=config, env=env, network=network):
         seed_1, seed_2 = seed_pair[0], seed_pair[1]
-        param_1 = jax.tree_map(lambda x: x[seed_1], param_stack)
-        param_2 = jax.tree_map(lambda x: x[seed_2], param_stack)
+        param_1 = jax.tree_util.tree_map(lambda x: x[seed_1], param_stack)
+        param_2 = jax.tree_util.tree_map(lambda x: x[seed_2], param_stack)
 
         (trajectories, init_env_states, init_obsvs) = get_rollouts(param_1, param_2, config, env, network)
         rewards = trajectories[4]['agent_0'].sum(axis=1)  # axis 1 is originally each timestep in a single trajectory, want cumulative reward by end
@@ -417,8 +419,8 @@ def main(config):
                 df_dict['seed_2'].append(seed_2)
                 df_dict['reward'].append(reward)
         df = pd.DataFrame(df_dict)
-        df.to_csv(f"{filepath}/{fcp_str}eval_on_ik{config['ENV_KWARGS']['random_reset']}_ckpt{config['TRAIN_KWARGS']['ckpt_id']}{finetune_appendage}.csv", index=False)
-        print(f"Saved data to {filepath}/{fcp_str}eval_on_ik{config['ENV_KWARGS']['random_reset']}_ckpt{config['TRAIN_KWARGS']['ckpt_id']}{finetune_appendage}.csv")
+        df.to_csv(f"{filepath}/{fcp_str}eval_on_ik{config['TEST_KWARGS']['ik']}_ckpt{config['TRAIN_KWARGS']['ckpt_id']}{finetune_appendage}.csv",index=False)
+        print(f"Saved data to {filepath}/{fcp_str}eval_on_ik{config['TEST_KWARGS']['ik']}_ckpt{config['TRAIN_KWARGS']['ckpt_id']}{finetune_appendage}.csv")
     else:
         # iterate over all self play pairs
         for sp_seeds in tqdm(range(len(seed_pairs))):
@@ -429,8 +431,8 @@ def main(config):
             all_freq_counts = []
             all_coordinate_embeddings = []
             for traj_num in tqdm(range(config['TEST_KWARGS']['num_trajs'])): 
-                traj = jax.tree_map(lambda x: x[traj_num], trajectories)  # get current trajectory from (num_trajs, num_timesteps, ...) output
-                env_states = [jax.tree_map(lambda x: x[traj_num], init_env_states)]
+                traj = jax.tree_util.tree_map(lambda x: x[traj_num], trajectories)  # get current trajectory from (num_trajs, num_timesteps, ...) output
+                env_states = [jax.tree_util.tree_map(lambda x: x[traj_num], init_env_states)]
                 traj_rewards = [0]
                 action_probs_0 = []
                 action_probs_1 = []
@@ -439,7 +441,7 @@ def main(config):
                 coordinate_embeddings = []
                 freq_count = None
                 for timepoint in range(config['NUM_STEPS']):
-                    timestep = jax.tree_map(lambda x: x[timepoint], traj)  # get the current timestep from trajectories
+                    timestep = jax.tree_util.tree_map(lambda x: x[timepoint], traj)  # get the current timestep from trajectories
 
                     action_dict = timestep[3]
                     action_0.append(action_dict[env.agents[0]])

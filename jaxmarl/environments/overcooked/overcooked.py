@@ -77,11 +77,19 @@ class Overcooked(MultiAgentEnv):
             max_steps: int = 256,
             single_agent: bool = False,
             check_held_out: bool = False,
-            shuffle_inv_and_pot: bool = False
+            shuffle_inv_and_pot: bool = False,
+            # NEW: fine-grained structural randomization flags
+            random_reset_walls: bool = None,
+            random_reset_stations: bool = None,
+            random_reset_agents: bool = None,
+
     ):
         # Sets self.num_agents to 2
         super().__init__(num_agents=2)
 
+        # Default behaviour: if fine-grained flags are not provided,
+        # fall back to the old random_reset flag.
+        
         # self.obs_shape = (agent_view_size, agent_view_size, 3)
         # Observations given by 26 channels, most of which are boolean masks
         # self.height = layout["height"]
@@ -148,6 +156,17 @@ class Overcooked(MultiAgentEnv):
         ])
 
         self.random_reset = random_reset
+        # Default behaviour: if fine-grained flags are not provided,
+        # fall back to the old random_reset flag. I Added here
+        if random_reset_walls is None:
+            random_reset_walls = random_reset
+        if random_reset_stations is None:
+            random_reset_stations = random_reset
+        if random_reset_agents is None:
+            random_reset_agents = random_reset
+        self.random_reset_walls = random_reset_walls
+        self.random_reset_stations = random_reset_stations
+        self.random_reset_agents = random_reset_agents
         self.shuffle_inv_and_pot = shuffle_inv_and_pot
         self.max_steps = max_steps
 
@@ -348,7 +367,8 @@ class Overcooked(MultiAgentEnv):
         default_wall_mask = no_additional_wall_mask(wall_args)
 
         # create mask
-        occupied_mask = jnp.where(random_reset, random_mask, default_wall_mask)
+        #occupied_mask = jnp.where(random_reset, random_mask, default_wall_mask)
+        occupied_mask = jnp.where(self.random_reset_walls, random_mask, default_wall_mask)
 
 
         # Reset agent position + dir
@@ -373,7 +393,10 @@ class Overcooked(MultiAgentEnv):
 
 
         # Replace with fixed layout if applicable. Also randomize if agent position not provided
-        agent_idx = random_reset*agent_idx + (1-random_reset)*layout.get("agent_idx", agent_idx)
+        #agent_idx = random_reset*agent_idx + (1-random_reset)*layout.get("agent_idx", agent_idx)
+        # I added here to control where the player spawn manually :)
+        agent_idx = self.random_reset_agents * agent_idx + (1 - self.random_reset_agents) * layout.get("agent_idx",
+                                                                                                       agent_idx)
         agent_pos = jnp.array([agent_idx % w, agent_idx // w], dtype=jnp.uint32).transpose() # dim = n_agents x 2
 
         key, subkey = jax.random.split(key)
@@ -424,10 +447,17 @@ class Overcooked(MultiAgentEnv):
         temp_goal_idx = temp_goal_idx.at[-1].set(additional_goal)
 
         # Now check if we are doing random reset
-        onion_pile_idx = random_reset*temp_onion_pile_idx + (1-random_reset)*onion_pile_idx
-        plate_pile_idx = random_reset*temp_plate_pile_idx + (1-random_reset)*plate_pile_idx
-        pot_idx = random_reset*temp_pot_idx + (1-random_reset)*pot_idx
-        goal_idx = random_reset*temp_goal_idx + (1-random_reset)*goal_idx
+        # onion_pile_idx = random_reset*temp_onion_pile_idx + (1-random_reset)*onion_pile_idx
+        # plate_pile_idx = random_reset*temp_plate_pile_idx + (1-random_reset)*plate_pile_idx
+        # pot_idx = random_reset*temp_pot_idx + (1-random_reset)*pot_idx
+        # goal_idx = random_reset*temp_goal_idx + (1-random_reset)*goal_idx
+        # I changed here too :) ;)
+        onion_pile_idx = self.random_reset_stations * temp_onion_pile_idx + (
+                    1 - self.random_reset_stations) * onion_pile_idx
+        plate_pile_idx = self.random_reset_stations * temp_plate_pile_idx + (
+                    1 - self.random_reset_stations) * plate_pile_idx
+        pot_idx = self.random_reset_stations * temp_pot_idx + (1 - self.random_reset_stations) * pot_idx
+        goal_idx = self.random_reset_stations * temp_goal_idx + (1 - self.random_reset_stations) * goal_idx
 
         occupied_mask = occupied_mask.at[onion_pile_idx].set(1)
         occupied_mask = occupied_mask.at[plate_pile_idx].set(1)
